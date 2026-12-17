@@ -1,0 +1,16 @@
+{
+  "name": "nse-stock-lookup",
+  "owner": {
+    "name": "Karthiban-S"
+  },
+  "metadata": {
+    "description": "Rate NSE / BSE stocks with a 5-star CCI, momentum, MACD and trend checklist."
+  },
+  "plugins": [
+    {
+      "name": "nse-stock-lookup",
+      "source": "./plugins/nse-stock-lookup",
+      "description": "Rate any NSE or BSE stock out of 5 stars (CCI, momentum, 52-week-low bounce, past CCI/MACD success, uptrend) plus a quality & value check and a 15% stop loss, with a local dashboard. Research tool, not investment advice."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "nse-stock-lookup",
+  "version": "1.0.0",
+  "description": "Rate any NSE or BSE stock out of 5 stars (CCI, momentum, 52-week-low bounce, past CCI/MACD success, uptrend) plus a quality & value check and a 15% stop loss, with a local dashboard. Research tool, not investment advice.",
+  "author": {
+    "name": "Karthiban-S"
+  },
+  "license": "MIT",
+  "keywords": ["nse", "bse", "nifty", "stocks", "cci", "macd", "momentum", "india"]
+}

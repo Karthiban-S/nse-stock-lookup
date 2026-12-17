@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock lookup</title>
+__COMMON__
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <div class="sub"><a href="../Dashboard.html" style="color:inherit">← Nifty 50 dashboard</a></div>
+  <h1 id="title" style="margin-top:6px"></h1>
+  <div class="sub" id="sub"></div>
+  <div class="card detail" id="detail" style="margin-top:16px"></div>
+  <div class="card">
+    <h2>Read this before using it</h2>
+    <ul class="notes">
+      <li><b>Same rules as the Nifty 50 dashboard.</b> Momentum is compared with the Nifty 50: the stock needs a positive 12-1 month return at least as high as the 15th-best Nifty 50 stock. The P/E test uses the median P/E of the Nifty 50 stocks in the same sector.</li>
+      <li><b>Stars are not a forecast.</b> In this project's back-tests none of these rules beat simply holding the Nifty 50 once tested fairly, and they were only ever tested on Nifty 50 stocks.</li>
+      <li><b>Compare the success rates with "any day"</b>: a signal is only useful if it beats buying on a random day.</li>
+      <li>The quality &amp; value star is untested, and Yahoo's fundamentals can be incomplete or include items such as leases or a finance arm.</li>
+      <li>Past results don't guarantee future performance, and this isn't investment advice. For decisions about your money, a SEBI-registered investment adviser can help.</li>
+    </ul>
+  </div>
+</div>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const s = D.stock;
+document.title = s.name + ' · stock lookup';
+document.getElementById('title').textContent = s.name;
+document.getElementById('sub').textContent = `${s.ticker} · rated ${D.built} · prices up to ${dateTxt(s.lastDate)}` +
+  ` · momentum compared with the Nifty 50 dashboard of ${dateTxt(D.dashboardAsOf)}`;
+const draw = () => renderDetail(document.getElementById('detail'), s, D.rules, {id: 'lk', lookup: true});
+draw();
+let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 150); });
+</script>
+</body>
+</html>

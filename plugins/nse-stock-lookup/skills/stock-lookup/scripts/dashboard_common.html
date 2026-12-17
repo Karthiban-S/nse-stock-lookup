@@ -1,0 +1,248 @@
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff;
+  --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --good: #0aac23; --good-text: #006c10; --critical: #dc3c3d;
+  --star: #f2a600; --star-off: #d9d9d9; --hover: rgba(37,125,224,0.07); --selected: rgba(37,125,224,0.13);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919;
+    --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624;
+    --good: #0aac23; --good-text: #53c556; --critical: #dc3c3d;
+    --star: #d28e05; --star-off: #3a3a3a; --hover: rgba(51,140,237,0.10); --selected: rgba(51,140,237,0.20);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 24px 24px 48px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+.sub { color: var(--ink-2); margin-top: 4px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 20px 0; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile .note { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.ok { color: var(--good-text); } .bad { color: var(--critical); }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.pick { cursor: pointer; }
+.pick:hover { background: var(--hover); }
+.pick .nm { font-weight: 600; font-size: 15px; }
+.pick .row { display: flex; justify-content: space-between; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.pick .k { color: var(--ink-2); }
+.stars { letter-spacing: 1px; font-size: 16px; white-space: nowrap; }
+.stars .on { color: var(--star); } .stars .off { color: var(--star-off); }
+.qv { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid var(--star); border-radius: 10px;
+  font-size: 11px; line-height: 18px; color: var(--ink); vertical-align: middle; letter-spacing: 0; }
+.stars .n { color: var(--ink-2); font-size: 12px; margin-left: 4px; letter-spacing: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 10px; }
+.filters input[type=search], .filters select { font: inherit; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+.filters label { color: var(--ink-2); display: flex; gap: 6px; align-items: center; }
+.count { color: var(--ink-2); margin-left: auto; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface); }
+th:hover { color: var(--ink); }
+th.l, td.l { text-align: left; } th.c, td.c { text-align: center; }
+th .arrow { font-size: 10px; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--hover); }
+tbody tr.sel { background: var(--selected); }
+.sym { color: var(--ink-2); font-size: 12px; }
+.stop { color: var(--critical); }
+.chk { font-weight: 700; } .chk.y { color: var(--good-text); } .chk.n { color: var(--ink-2); font-weight: 400; }
+.group { border-left: 1px solid var(--grid); }
+.detail { margin-bottom: 20px; }
+.detail-head { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; margin-bottom: 8px; }
+.detail-head .big { font-size: 20px; font-weight: 600; }
+.crit { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.crit div { border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.crit b { display: block; font-size: 13px; }
+.chart { position: relative; margin-top: 10px; }
+.chart .title { color: var(--ink-2); font-size: 13px; margin-bottom: 2px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.legend-sw { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; border-radius: 1px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+  display: none; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 5; }
+.tip .d { color: var(--ink-2); margin-bottom: 2px; }
+svg text { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+.notes { color: var(--ink-2); font-size: 13px; }
+.notes li { margin-bottom: 4px; }
+.notes b { color: var(--ink); }
+button, .btn { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--series-1);
+  background: var(--series-1); color: #ffffff; cursor: pointer; }
+button.ghost { background: var(--surface); color: var(--ink); border-color: var(--axis); }
+button:disabled { opacity: 0.5; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; align-items: center; }
+.chips button { padding: 3px 10px; font-size: 13px; }
+.warns { margin: 6px 0 10px; padding: 0; list-style: none; }
+.warns li { font-size: 13px; margin: 3px 0; }
+.warns li::before { content: "⚠ "; color: #b07a00; font-weight: 700; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+</style>
+<script>
+const fmt = (v, d = 2) => v == null ? '–' : v.toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + fmt(v, d) + '%';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const starHtml = (n, q) => '<span class="stars" role="img" aria-label="' + n + ' of 5 stars' + (q ? ', plus quality and value' : '') + '">' +
+  '<span class="on">' + '★'.repeat(n) + '</span><span class="off">' + '★'.repeat(5 - n) + '</span>' +
+  '<span class="n">' + n + '/5</span>' + (q ? '<span class="qv" title="Quality &amp; value star (untested)">+ Quality</span>' : '') + '</span>';
+const critList = R => [
+  ['cci', 'CCI'], ['mom', 'Momentum'], ['low', '52W-low bounce'], ['success', 'Success > ' + R.successMin + '%'], ['trend', 'Uptrend']
+];
+const dateTxt = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
+
+// ---------------------------------------------------------------- charts (SVG, one y-axis each)
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function niceTicks(lo, hi, n = 4) {
+  const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+/* lines: [{name, values, color, label}], bars: {values}, refs: [{y, text, color}] */
+function chart(box, {dates, lines = [], bars = null, refs = [], height = 220, digits = 2, title = ''}) {
+  const W = box.clientWidth || 900, H = height, m = {l: 58, r: 92, t: 8, b: 22};
+  const all = [...lines.flatMap(l => l.values), ...(bars ? bars.values : []), ...refs.map(r => r.y)].filter(v => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  if (bars) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const n = dates.length, xs = i => m.l + (W - m.l - m.r) * i / (n - 1), ys = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
+  box.innerHTML = '';
+  const head = document.createElement('div'); head.className = 'title';
+  head.innerHTML = '<span>' + title + '</span>' + (lines.length > 1 ? lines.map(l =>
+    `<span><span class="legend-sw" style="background:${l.color}"></span>${l.name}</span>`).join('') : '');
+  box.appendChild(head);
+  const svg = el('svg', {width: W, height: H, role: 'img', 'aria-label': title}, box);
+  niceTicks(lo, hi).forEach(t => {
+    el('line', {x1: m.l, x2: W - m.r, y1: ys(t), y2: ys(t), stroke: 'var(--grid)', 'stroke-width': 1}, svg);
+    el('text', {x: m.l - 8, y: ys(t) + 4, 'text-anchor': 'end'}, svg).textContent = fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0);
+  });
+  let lastMonth = '';
+  dates.forEach((d, i) => {
+    const mo = d.slice(0, 7);
+    if (mo !== lastMonth && i > 0 && +d.slice(5, 7) % 2 === 1) {
+      el('text', {x: xs(i), y: H - 6, 'text-anchor': 'middle'}, svg).textContent =
+        new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {month: 'short', year: '2-digit'});
+    }
+    lastMonth = mo;
+  });
+  el('line', {x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1}, svg);
+  if (bars) {
+    const bw = Math.max(1, (W - m.l - m.r) / n * 0.6);
+    bars.values.forEach((v, i) => { if (v == null) return;
+      el('rect', {x: xs(i) - bw / 2, y: Math.min(ys(v), ys(0)), width: bw, height: Math.abs(ys(v) - ys(0)),
+        fill: v >= 0 ? 'var(--series-1)' : 'var(--critical)', opacity: 0.35}, svg); });
+  }
+  const labels = [];
+  refs.forEach(r => {
+    el('line', {x1: m.l, x2: W - m.r, y1: ys(r.y), y2: ys(r.y), stroke: r.color || 'var(--axis)', 'stroke-width': r.color ? 1.5 : 1}, svg);
+    labels.push({y: ys(r.y), text: r.text});
+  });
+  lines.forEach(l => {
+    let d = '';
+    l.values.forEach((v, i) => { if (v != null) d += (d ? 'L' : 'M') + xs(i).toFixed(1) + ',' + ys(v).toFixed(1); });
+    el('path', {d, fill: 'none', stroke: l.color, 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+    if (l.label) {
+      labels.push({y: ys(l.values[n - 1]), text: l.label});
+    }
+  });
+  // right-hand labels: keep at least 13px apart so they never overlap
+  labels.sort((a, b) => a.y - b.y);
+  labels.forEach((lb, i) => { if (i > 0) lb.y = Math.max(lb.y, labels[i - 1].y + 13); });
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const limit = i === labels.length - 1 ? H - m.b : labels[i + 1].y - 13;
+    if (labels[i].y > limit) labels[i].y = limit;
+  }
+  labels.forEach(lb => { el('text', {x: W - m.r + 6, y: lb.y + 4}, svg).textContent = lb.text; });
+  // hover: crosshair + tooltip
+  const cross = el('line', {y1: m.t, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1, visibility: 'hidden'}, svg);
+  const dots = lines.map(l => el('circle', {r: 4, fill: l.color, stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden'}, svg));
+  const tip = document.createElement('div'); tip.className = 'tip'; box.appendChild(tip);
+  const hit = el('rect', {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent'}, svg);
+  hit.addEventListener('mousemove', e => {
+    const rect = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - rect.left - m.l) / (W - m.l - m.r) * (n - 1))));
+    cross.setAttribute('x1', xs(i)); cross.setAttribute('x2', xs(i)); cross.setAttribute('visibility', 'visible');
+    lines.forEach((l, j) => { const v = l.values[i];
+      dots[j].setAttribute('visibility', v == null ? 'hidden' : 'visible');
+      if (v != null) { dots[j].setAttribute('cx', xs(i)); dots[j].setAttribute('cy', ys(v)); } });
+    tip.innerHTML = `<div class="d">${dateTxt(dates[i])}</div>` + lines.map(l =>
+      `<div><span class="legend-sw" style="background:${l.color}"></span>${l.name}: ${fmt(l.values[i], digits)}</div>`).join('') +
+      (bars ? `<div>${bars.name}: ${fmt(bars.values[i], digits)}</div>` : '');
+    tip.style.display = 'block';
+    const left = xs(i) + 14, tw = tip.offsetWidth;
+    tip.style.left = (left + tw > W ? xs(i) - tw - 14 : left) + 'px';
+    tip.style.top = (head.offsetHeight + m.t + 4) + 'px';
+  });
+  hit.addEventListener('mouseleave', () => {
+    cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); tip.style.display = 'none';
+  });
+}
+
+// ---------------------------------------------------------------- detail panel
+function qualityBox(s, R) {
+  const q = s.quality, mark = ok => ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
+  const parts = q.fetched == null ? 'No fundamentals data' : [
+    `${mark(q.roeOk)} ROE ${q.roe == null ? '–' : fmt(q.roe, 1) + '%'} (need ≥ ${R.roeMin}%)`,
+    q.deSkipped ? 'Debt/Equity not checked (financial company)' : `${mark(q.deOk)} Debt/Equity ${fmt(q.de)} (need < ${fmt(R.deMax, 0)})`,
+    `${mark(q.peOk)} P/E ${fmt(q.pe, 1)} vs ${fmt(q.peBench, 1)} (${esc(q.peBenchName)})`].join('<br>');
+  return `<div><b class="${q.star ? 'ok' : ''}">${q.star ? '★' : '☆'} Quality &amp; value <span class="sym">(untested)</span></b>${parts}</div>`;
+}
+
+// ---------------------------------------------------------------- stock detail (stars, reasons, charts)
+/* opts: {id: unique prefix for chart boxes, total: number of stocks for the momentum rank,
+          lookup: true when the stock is not one of the Nifty 50 list} */
+function renderDetail(box, s, R, opts) {
+  const c = s.chart, id = opts.id;
+  const momWhy = s.mom == null ? 'Not enough history (needs 1 year)' : opts.lookup
+    ? `12-1M return ${pct(s.mom)}; ` + (s.momRank <= s.momOf ? `would rank ${s.momRank} of the ${s.momOf} Nifty 50 stocks` : `lower than all ${s.momOf} Nifty 50 stocks`) +
+      ` (top ${R.momTop} needs ${pct(s.momCutoff)})`
+    : `12-1M return ${pct(s.mom)}, rank ${s.momRank} of ${opts.total}`;
+  const why = {
+    cci: s.cci == null ? 'Not enough history' : `CCI 20 is ${fmt(s.cci, 0)}` + (s.star.cci ? `, crossed above 0 in the last ${R.recentDays} days` : (s.cci > 0 ? ', but no fresh cross above 0' : ', below 0')),
+    mom: momWhy,
+    low: `52W low ₹${fmt(s.lowValue)} was ${s.daysSinceLow} trading days ago; price is ${pct(s.aboveLowPct)} above it`,
+    success: `CCI ${s.cciSuccess == null ? '–' : fmt(s.cciSuccess, 0) + '%'} (${s.cciTrades} trades), MACD ${s.macdSuccess == null ? '–' : fmt(s.macdSuccess, 0) + '%'} (${s.macdTrades}); any day ${s.anyDay == null ? '–' : fmt(s.anyDay, 0) + '%'}`,
+    trend: s.ema == null ? 'Not enough history (needs 200 days)' : `Close ${s.close > s.ema ? 'above' : 'below'} EMA 200 (₹${fmt(s.ema)})`,
+  };
+  const warns = (s.notes || []).map(n => '<li>' + esc(n) + '</li>').join('');
+  box.innerHTML = `
+    <div class="detail-head"><span class="big">${esc(s.name)} <span class="sym">${esc(s.symbol)}${s.exchange ? ' · ' + esc(s.exchange) : ''}</span></span>
+      ${starHtml(s.stars, s.quality.star)}
+      <span>Price <b>₹${fmt(s.close)}</b>${opts.lookup ? ' <span class="sym">(' + dateTxt(s.lastDate) + ')</span>' : ''}</span>
+      <span>Stop loss <b class="stop">₹${fmt(s.stop)}</b> <span class="sym">(${R.stopPct}% below)</span></span>
+      <span>MACD <b>${s.macdState ?? '–'}</b></span></div>
+    ${warns ? '<ul class="warns">' + warns + '</ul>' : ''}
+    <div class="crit">${critList(R).map(([k, t]) => `<div><b class="${s.star[k] ? 'ok' : ''}">${s.star[k] ? '★' : '☆'} ${t}</b>${why[k]}</div>`).join('')}${qualityBox(s, R)}</div>
+    <div class="chart" id="${id}-price"></div><div class="chart" id="${id}-cci"></div><div class="chart" id="${id}-macd"></div>`;
+  chart(document.getElementById(id + '-price'), {dates: c.dates, title: 'Price, last 12 months (₹)', height: 260,
+    lines: [{name: 'Close', values: c.close, color: 'var(--series-1)', label: 'Close'},
+            {name: 'EMA 200', values: c.ema, color: 'var(--series-2)', label: 'EMA 200'}],
+    refs: [{y: s.stop, text: 'Stop ' + fmt(s.stop, 0), color: 'var(--critical)'}]});
+  chart(document.getElementById(id + '-cci'), {dates: c.dates, title: 'CCI 20', height: 160, digits: 0,
+    lines: [{name: 'CCI 20', values: c.cci, color: 'var(--series-1)'}],
+    refs: [{y: 100, text: '+100'}, {y: 0, text: '0'}, {y: -100, text: '−100'}]});
+  chart(document.getElementById(id + '-macd'), {dates: c.dates, title: 'MACD (12, 26, 9)', height: 160,
+    lines: [{name: 'MACD', values: c.macd, color: 'var(--series-1)'}, {name: 'Signal', values: c.signal, color: 'var(--series-2)'}],
+    bars: {name: 'Histogram', values: c.hist}});
+}
+</script>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty 50 Stock Dashboard</title>
+__COMMON__
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>Nifty 50 Stock Dashboard</h1>
+  <div class="sub" id="sub"></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" id="lookup" style="margin-bottom:20px">
+    <h2>Rate any NSE / BSE stock</h2>
+    <form class="filters" id="lkForm" autocomplete="off">
+      <input type="search" id="lkQ" placeholder="Company name, NSE symbol or BSE code" aria-label="Company to rate" style="min-width:300px">
+      <label>Exchange <select id="lkEx"><option value="">NSE (BSE if not on NSE)</option><option value="BSE">BSE</option></select></label>
+      <button type="submit" id="lkGo">Rate</button>
+      <span class="count" id="lkStatus"></span>
+    </form>
+    <div class="chips" id="lkChoices"></div>
+    <div class="chips" id="lkRecent"></div>
+    <div id="lkResult"></div>
+  </div>
+
+  <h2>Highest rated today</h2>
+  <div class="picks" id="picks"></div>
+
+  <div class="card detail" id="detail"></div>
+
+  <div class="card">
+    <h2>All stocks</h2>
+    <div class="filters">
+      <input type="search" id="q" placeholder="Search stock" aria-label="Search stock">
+      <label>Minimum rating
+        <select id="minStars"><option value="0">Any</option><option value="1">1★</option><option value="2">2★</option>
+          <option value="3">3★</option><option value="4">4★</option><option value="5">5★</option></select></label>
+      <label><input type="checkbox" id="onlyTrend"> Only uptrend (above EMA 200)</label>
+      <label><input type="checkbox" id="onlyQ"> Only quality &amp; value</label>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h2>How the stars are given</h2>
+    <ul class="notes" id="rules"></ul>
+    <h2 style="margin-top:16px">Read this before using it</h2>
+    <ul class="notes">
+      <li><b>Stars are not a forecast.</b> In this project's back-tests (2008–2026, after costs and tax), none of the CCI, EMA, trend or momentum rules beat simply holding the Nifty 50 or all its stocks once tested fairly. The ratings only sort today's stocks by your chosen rules.</li>
+      <li><b>The quality &amp; value star is untested</b> because past fundamentals aren't freely available. Yahoo's Debt to Equity can include items such as lease liabilities or a finance arm, so check the company's own reports before relying on it.</li>
+      <li><b>Compare the success rates with "Any day".</b> A signal with 55% success is not useful if buying that stock on any random day also worked 55% of the time.</li>
+      <li><b>Stop loss</b> is a fixed 15% below the latest close (the width that worked best in the 4–6 month tests; tighter stops were hit by normal dips). Shares can gap below a stop, so the actual exit can be lower.</li>
+      <li>The list is today's Nifty 50, and the success rates come from each stock's own past, so they are flattered by survivorship (today's members are past winners).</li>
+      <li>Past results don't guarantee future performance, and this isn't investment advice. For decisions about your money, a SEBI-registered investment adviser can help.</li>
+    </ul>
+  </div>
+</div>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const R = D.rules;
+const CRIT = critList(R);
+// ---------------------------------------------------------------- header + tiles
+document.getElementById('sub').textContent =
+  'Prices up to ' + dateTxt(D.asOf) + ' · built ' + D.built + ' · ' + D.stocks.length +
+  ' stocks · rated for a 3–4 month hold';
+const niftyUp = D.nifty.close > D.nifty.ema;
+const counts = [5, 4, 3].map(k => D.stocks.filter(s => s.stars === k).length);
+document.getElementById('tiles').innerHTML = `
+  <div class="card tile"><div class="label">Nifty 50</div><div class="value">${fmt(D.nifty.close)}</div>
+    <div class="note ${niftyUp ? 'ok' : 'bad'}">${niftyUp ? '▲ Above' : '▼ Below'} its 200-day EMA (${fmt(D.nifty.ema)})</div></div>
+  <div class="card tile"><div class="label">Nifty 50, last 6 months</div><div class="value">${pct(D.nifty.ret6m)}</div>
+    <div class="note">Stocks beating this: ${D.stocks.filter(s => s.ret6m != null && s.ret6m > D.nifty.ret6m).length}</div></div>
+  <div class="card tile"><div class="label">Stocks rated 5★ / 4★ / 3★</div><div class="value">${counts.join(' / ')}</div>
+    <div class="note">of ${D.stocks.length}</div></div>
+  <div class="card tile"><div class="label">Quality &amp; value star (untested)</div><div class="value">${D.stocks.filter(s => s.quality.star).length} stocks</div>
+    <div class="note">Fundamentals from Yahoo Finance, ${D.stocks.find(s => s.quality.fetched)?.quality.fetched ?? '–'}</div></div>
+  <div class="card tile"><div class="label">Suggested stop loss</div><div class="value">${R.stopPct}% below price</div>
+    <div class="note">Same stop used in the success-rate test</div></div>`;
+
+// ---------------------------------------------------------------- top picks
+document.getElementById('picks').innerHTML = D.stocks.slice(0, 5).map(s => `
+  <div class="card pick" data-sym="${esc(s.symbol)}" tabindex="0">
+    <div class="nm">${esc(s.name)} <span class="sym">${esc(s.symbol)}</span></div>
+    <div style="margin-top:4px">${starHtml(s.stars, s.quality.star)}</div>
+    <div class="row"><span class="k">Price</span><span>₹${fmt(s.close)}</span></div>
+    <div class="row"><span class="k">Stop loss</span><span class="stop">₹${fmt(s.stop)}</span></div>
+  </div>`).join('');
+document.querySelectorAll('.pick').forEach(el => {
+  el.onclick = () => select(el.dataset.sym, true);
+  el.onkeydown = e => { if (e.key === 'Enter') select(el.dataset.sym, true); };
+});
+
+// ---------------------------------------------------------------- rules text
+document.getElementById('rules').innerHTML = [
+  `<b>CCI:</b> CCI 20 crossed above 0 in the last ${R.recentDays} trading days and is still above 0.`,
+  `<b>Momentum:</b> 12-month return (skipping the last month) is positive and ranks in the top ${R.momTop} of the ${D.stocks.length} stocks.`,
+  `<b>52W-low bounce:</b> the stock touched its 52-week low in the last ${R.lowLookback} trading days (~3 months) and is now at least ${R.lowBounce}% above that low.`,
+  `<b>Success rate:</b> in this stock's own history, both the CCI buy signal (CCI 20 crossing above 0) and the MACD buy signal (MACD crossing above its signal line) made money more than ${R.successMin}% of the time, with at least ${R.minTrades} past trades each. Each test trade buys at the next day's open, holds ${R.holdDays} trading days (~4 months) with a ${R.stopPct}% stop, and pays 0.12% costs each way.`,
+  `<b>Uptrend:</b> the latest close is above the 200-day EMA.`,
+  `<b>Quality &amp; value (extra, shown as "+ Quality", not counted in the 5):</b> ROE at least ${R.roeMin}%, Debt to Equity below ${R.deMax} (not checked for banks and other financial companies, where borrowing is the business), and P/E no higher than the median P/E of the Nifty 50 stocks in the same sector (or of all 50 if the sector has fewer than 3). It uses today's figures from Yahoo Finance, so unlike the other stars it could not be back-tested.`,
+  `Ties are ordered by the quality star, then the momentum return. Click any row or card to see its charts.`
+].map(t => '<li>' + t + '</li>').join('');
+
+// ---------------------------------------------------------------- table
+const COLS = [
+  {k: 'rank', t: '#', f: (s, i) => i + 1, sort: null},
+  {k: 'name', t: 'Stock', cls: 'l', f: s => `${esc(s.name)} <span class="sym">${esc(s.symbol)}</span>`, v: s => s.name},
+  {k: 'close', t: 'Price ₹', f: s => fmt(s.close), v: s => s.close},
+  {k: 'stop', t: 'Stop loss ₹', f: s => `<span class="stop">${fmt(s.stop)}</span>`, v: s => s.stop},
+  {k: 'stars', t: 'Rating', cls: 'l', f: s => starHtml(s.stars, s.quality.star), v: s => s.stars + (s.quality.star ? 0.5 : 0)},
+  ...CRIT.map(([k, t], j) => ({k: 'c_' + k, t, cls: 'c' + (j === 0 ? ' group' : ''),
+    f: s => s.star[k] ? '<span class="chk y" aria-label="yes">✓</span>' : '<span class="chk n" aria-label="no">–</span>',
+    v: s => s.star[k] ? 1 : 0})),
+  {k: 'c_q', t: 'Quality & value', cls: 'c',
+    f: s => s.quality.star ? '<span class="chk y" aria-label="yes">✓</span>' : '<span class="chk n" aria-label="no">–</span>',
+    v: s => s.quality.star ? 1 : 0},
+  {k: 'cci', t: 'CCI 20', cls: 'group', f: s => fmt(s.cci, 0), v: s => s.cci},
+  {k: 'macd', t: 'MACD', f: s => s.macdState, v: s => s.macd - s.macdSignal},
+  {k: 'mom', t: 'Mom 12-1M', f: s => pct(s.mom), v: s => s.mom},
+  {k: 'ret6m', t: '6M return', f: s => pct(s.ret6m), v: s => s.ret6m},
+  {k: 'aboveLow', t: 'Above 52W low', f: s => pct(s.aboveLowPct), v: s => s.aboveLowPct},
+  {k: 'cciS', t: 'CCI success', cls: 'group', f: s => s.cciSuccess == null ? '–' : fmt(s.cciSuccess, 0) + '% <span class="sym">(' + s.cciTrades + ')</span>', v: s => s.cciSuccess},
+  {k: 'macdS', t: 'MACD success', f: s => s.macdSuccess == null ? '–' : fmt(s.macdSuccess, 0) + '% <span class="sym">(' + s.macdTrades + ')</span>', v: s => s.macdSuccess},
+  {k: 'any', t: 'Any day', f: s => s.anyDay == null ? '–' : fmt(s.anyDay, 0) + '%', v: s => s.anyDay},
+  {k: 'roe', t: 'ROE', cls: 'group', f: s => s.quality.roe == null ? '–' : fmt(s.quality.roe, 1) + '%', v: s => s.quality.roe},
+  {k: 'de', t: 'Debt/Equity', f: s => s.quality.deSkipped ? '<span class="sym">bank/fin.</span>' : fmt(s.quality.de), v: s => s.quality.deSkipped ? null : s.quality.de},
+  {k: 'pe', t: 'P/E', f: s => fmt(s.quality.pe, 1), v: s => s.quality.pe},
+  {k: 'peb', t: 'Sector P/E', f: s => fmt(s.quality.peBench, 1), v: s => s.quality.peBench},
+];
+let sortKey = null, sortDir = -1, selected = D.stocks[0].symbol;
+const thead = document.querySelector('#tbl thead'), tbody = document.querySelector('#tbl tbody');
+function drawHead() {
+  thead.innerHTML = '<tr>' + COLS.map(c => `<th class="${c.cls || ''}" data-k="${c.k}" title="Sort">${c.t}` +
+    (sortKey === c.k ? ` <span class="arrow">${sortDir < 0 ? '▼' : '▲'}</span>` : '') + '</th>').join('') + '</tr>';
+  thead.querySelectorAll('th').forEach(th => th.onclick = () => {
+    const c = COLS.find(x => x.k === th.dataset.k);
+    if (!c.v) { sortKey = null; } else if (sortKey === c.k) { sortDir = -sortDir; } else { sortKey = c.k; sortDir = c.k === 'name' ? 1 : -1; }
+    drawHead(); drawBody();
+  });
+}
+function drawBody() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const minS = +document.getElementById('minStars').value, onlyTrend = document.getElementById('onlyTrend').checked, onlyQ = document.getElementById('onlyQ').checked;
+  let rows = D.stocks.filter(s => s.stars >= minS && (!onlyTrend || s.star.trend) && (!onlyQ || s.quality.star) &&
+    (!q || s.name.toLowerCase().includes(q) || s.symbol.toLowerCase().includes(q)));
+  if (sortKey) {
+    const c = COLS.find(x => x.k === sortKey);
+    rows = rows.slice().sort((a, b) => {
+      const x = c.v(a), y = c.v(b);
+      if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir;
+    });
+  }
+  tbody.innerHTML = rows.map((s, i) => `<tr data-sym="${esc(s.symbol)}" class="${s.symbol === selected ? 'sel' : ''}">` +
+    COLS.map(c => `<td class="${c.cls || ''}">${c.f(s, D.stocks.indexOf(s))}</td>`).join('') + '</tr>').join('');
+  tbody.querySelectorAll('tr').forEach(tr => tr.onclick = () => select(tr.dataset.sym, true));
+  document.getElementById('count').textContent = rows.length + ' of ' + D.stocks.length + ' stocks';
+}
+['q', 'minStars', 'onlyTrend', 'onlyQ'].forEach(id => document.getElementById(id).addEventListener('input', drawBody));
+
+function select(sym, scroll) {
+  selected = sym;
+  const box = document.getElementById('detail');
+  renderDetail(box, D.stocks.find(x => x.symbol === sym), R, {id: 'main', total: D.stocks.length});
+  drawBody();
+  if (scroll) box.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+// ---------------------------------------------------------------- lookup (needs: python Stock_Lookup.py --serve)
+const SERVER = location.protocol.startsWith('http');
+let lookedUp = null;
+const lk = id => document.getElementById(id);
+function showLookup(s) {
+  lookedUp = s;
+  const box = lk('lkResult');
+  box.className = 'detail';
+  box.style.marginTop = '12px';
+  renderDetail(box, s, R, {id: 'lk', lookup: true});
+}
+async function lookup(params) {
+  lk('lkGo').disabled = true;
+  lk('lkChoices').innerHTML = '';
+  lk('lkStatus').textContent = 'Looking up… a new stock downloads 20 years of prices first (about 10–30 seconds)';
+  try {
+    const res = await fetch('/api/lookup?' + new URLSearchParams(params));
+    const r = await res.json();
+    if (r.status === 'ok') {
+      lk('lkStatus').textContent = `Rated ${r.stock.name} · saved to Lookup/${r.page}`;
+      showLookup(r.stock);
+      loadRecent();
+    } else if (r.status === 'choose') {
+      lk('lkStatus').textContent = 'More than one company matches. Pick one:';
+      lk('lkChoices').innerHTML = r.candidates.map(c =>
+        `<button type="button" class="ghost" data-t="${esc(c.ticker)}">${esc(c.name)} <span class="sym">${esc(c.ticker)}</span></button>`).join('');
+      lk('lkChoices').querySelectorAll('button').forEach(b => b.onclick = () => lookup({ticker: b.dataset.t}));
+    } else {
+      lk('lkStatus').textContent = r.message;
+    }
+  } catch (e) {
+    lk('lkStatus').textContent = 'The lookup server is not responding. Start it with: python Stock_Lookup.py --serve';
+  }
+  lk('lkGo').disabled = false;
+}
+async function loadRecent() {
+  try {
+    const r = await (await fetch('/api/history')).json();
+    lk('lkRecent').innerHTML = r.items.length ? '<span class="sym">Recent:</span>' + r.items.map(i =>
+      `<button type="button" class="ghost" data-t="${esc(i.ticker)}" title="Rated ${esc(i.when)}">${esc(i.name)} <span class="sym">${i.stars}/5${i.quality ? ' +Q' : ''}</span></button>`).join('') : '';
+    lk('lkRecent').querySelectorAll('button').forEach(b => b.onclick = () => lookup({ticker: b.dataset.t}));
+  } catch (e) { /* no history yet */ }
+}
+if (SERVER) {
+  lk('lkForm').onsubmit = e => { e.preventDefault(); const q = lk('lkQ').value.trim(); if (q) lookup({q, exchange: lk('lkEx').value}); };
+  loadRecent();
+} else {
+  lk('lkForm').onsubmit = e => e.preventDefault();
+  ['lkQ', 'lkEx', 'lkGo'].forEach(id => lk(id).disabled = true);
+  lk('lkStatus').innerHTML = 'To use this, run <code>python Stock_Lookup.py --serve</code> and open <code>http://127.0.0.1:8050</code>';
+}
+
+drawHead();
+select(selected, false);
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+  select(selected, false); if (lookedUp) showLookup(lookedUp); }, 150); });
+</script>
+</body>
+</html>
